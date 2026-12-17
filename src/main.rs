@@ -4,9 +4,20 @@
 mod anim;
 mod config;
 mod direction;
+#[cfg(target_os = "linux")]
+mod linux;
 mod tracker;
+#[cfg(windows)]
 mod win;
+#[cfg(any(target_os = "linux", test))]
+mod xkb;
 
+#[cfg(windows)]
 fn main() -> windows::core::Result<()> {
     win::app::run()
+}
+
+#[cfg(target_os = "linux")]
+fn main() {
+    linux::app::run()
 }

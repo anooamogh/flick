@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-**Flick**: a Windows-only, desktop-wide marking menu on the right mouse button, written in Rust with the `windows` crate. Tray app with no main window.
+**Flick**: a desktop-wide marking menu on the right mouse button, written in Rust. Windows (the `windows` crate, tray app with no main window) and Linux/Wayland (untested test build, see "Linux" below).
 
 - Quick right-click → normal context menu (the swallowed click is replayed).
 - Hold and flick in one of 8 directions, release → action fires (keyboard shortcut sent to the foreground window).
@@ -47,6 +47,18 @@ Everything runs on one thread. Key invariants:
 - Menu delay is a `SetTimer` on the control window feeding `Event::MenuDelayElapsed`; the tracker has no clock.
 - Animation frames come from a second timer (`TIMER_FRAME`, with `timeBeginPeriod(1)`) that runs only while the overlay is animating and stops once `Overlay::tick` reports it has settled or finished fading out. Overlay resources (brushes, gradient) are cached per DPI scale in `Surface`, not created per frame.
 - Coordinates are physical pixels (process is per-monitor DPI aware); the overlay scales its drawing by the monitor's DPI.
+
+## Linux
+
+`src/linux/` (behind `cfg(target_os = "linux")`) reuses `tracker`, `direction` and `anim` unchanged. `src/xkb.rs` is pure and tested on every platform.
+
+- `input.rs`: grabs each mouse (`EVIOCGRAB`) and re-emits its events through a uinput clone with the same name/ids, dropping right-button events the tracker swallows. Tracker points are accumulated raw `REL_X/REL_Y` units, not screen pixels. Shortcuts go through a separate virtual keyboard.
+- `xkb.rs`: letters are resolved through the compositor's keymap (`wl_keyboard.keymap`), because uinput sends physical keys (QWERTZ would turn Ctrl+Z into Ctrl+Y).
+- `overlay.rs`: Wayland gives no cursor position, so the ring opens full-screen transparent layer-shell surfaces on every output and draws at the pointer-enter position; surfaces stop taking input when the fade starts and are destroyed after it.
+- `render.rs`: software drawing (tiny-skia + ab_glyph), same design numbers as `win/overlay.rs`.
+- Everything logs to stderr and `~/flick-log.txt`. Setup (udev `uaccess` rule) is `dist/linux/setup.sh`.
+
+Check the Linux code from Windows with `cargo clippy --all-targets --target x86_64-unknown-linux-gnu`; the real binary is built by `.github/workflows/build.yml` (artifact `flick-linux-x86_64`).
 
 ## Behavioral guidelines
 

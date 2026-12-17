@@ -1,0 +1,38 @@
+name: build
+
+on:
+  push:
+    branches: [main, linux]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04 # older glibc, so the binary runs on more distros
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup default stable && rustup component add clippy
+      - run: cargo test
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo build --release
+      - name: Package
+        run: |
+          mkdir flick-linux
+          cp target/release/flick dist/linux/setup.sh dist/linux/README.txt flick-linux/
+          chmod +x flick-linux/flick flick-linux/setup.sh
+          tar czf flick-linux-x86_64.tar.gz flick-linux
+          ldd target/release/flick
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flick-linux-x86_64
+          path: flick-linux-x86_64.tar.gz
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test
+      - run: cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flick-windows
+          path: target/release/flick.exe
